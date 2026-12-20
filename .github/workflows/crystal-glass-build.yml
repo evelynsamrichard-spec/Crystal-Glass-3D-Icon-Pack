@@ -1,0 +1,59 @@
+
+name: Build Crystal Glass 3D APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Extract Android project
+        run: |
+          set -e
+          mkdir -p outer android-source
+
+          unzip -q Crystal_Glass_3D_GitHub_Build_Bundle.zip -d outer
+
+          SOURCE_ZIP=$(find outer -type f \
+            -name 'Crystal_Glass_3D_Icon_Pack_Source.zip' \
+            -print -quit)
+
+          if [ -z "$SOURCE_ZIP" ]; then
+            echo "Source ZIP not found"
+            exit 1
+          fi
+
+          unzip -q "$SOURCE_ZIP" -d android-source
+
+          echo "Android project extracted successfully"
+
+      - name: Build APK
+        run: |
+          PROJECT="android-source/Crystal_Glass_3D_Icon_Pack_Source/android"
+
+          gradle -p "$PROJECT" assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Crystal-Glass-3D-APK
+          path: android-source/Crystal_Glass_3D_Icon_Pack_Source/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+          
