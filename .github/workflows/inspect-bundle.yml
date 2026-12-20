@@ -1,0 +1,29 @@
+
+name: Inspect Crystal Glass 3D Bundle
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Crystal_Glass_3D_GitHub_Build_Bundle.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check ZIP file
+        run: |
+          ls -lh Crystal_Glass_3D_GitHub_Build_Bundle.zip
+          echo "ZIP CONTENTS:"
+          unzip -Z1 Crystal_Glass_3D_GitHub_Build_Bundle.zip | head -80
+
+      - name: Find Android project files
+        run: |
+          mkdir extracted
+          unzip -q Crystal_Glass_3D_GitHub_Build_Bundle.zip -d extracted
+          echo "ANDROID PROJECT FILES:"
+          find extracted -name settings.gradle -o -name settings.gradle.kts -o -name gradlew -o -name build.gradle
+          
