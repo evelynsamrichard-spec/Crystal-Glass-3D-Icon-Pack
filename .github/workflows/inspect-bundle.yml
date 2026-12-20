@@ -1,5 +1,24 @@
 
-name: Inspect Crystal Glass 3D Bundle
+
+      - name: Inspect Gradle configuration
+        run: |
+          PROJECT="android-source/Crystal_Glass_3D_Icon_Pack_Source/android"
+
+          echo "SETTINGS GRADLE:"
+          cat "$PROJECT/settings.gradle"
+
+          echo "ROOT BUILD GRADLE:"
+          cat "$PROJECT/build.gradle"
+
+          echo "APP BUILD GRADLE:"
+          cat "$PROJECT/app/build.gradle"
+
+          echo "GRADLE PROPERTIES:"
+          cat "$PROJECT/gradle.properties"
+
+          echo "ANDROID SOURCE FILES:"
+          find "$PROJECT/app/src/main" -maxdepth 3 -type f | head -60
+          name: Inspect Crystal Glass 3D Bundle
 
 on:
   workflow_dispatch:
