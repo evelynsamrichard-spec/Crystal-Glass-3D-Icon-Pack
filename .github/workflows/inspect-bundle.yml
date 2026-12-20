@@ -1,24 +1,5 @@
 
-
-      - name: Inspect Gradle configuration
-        run: |
-          PROJECT="android-source/Crystal_Glass_3D_Icon_Pack_Source/android"
-
-          echo "SETTINGS GRADLE:"
-          cat "$PROJECT/settings.gradle"
-
-          echo "ROOT BUILD GRADLE:"
-          cat "$PROJECT/build.gradle"
-
-          echo "APP BUILD GRADLE:"
-          cat "$PROJECT/app/build.gradle"
-
-          echo "GRADLE PROPERTIES:"
-          cat "$PROJECT/gradle.properties"
-
-          echo "ANDROID SOURCE FILES:"
-          find "$PROJECT/app/src/main" -maxdepth 3 -type f | head -60
-          name: Inspect Crystal Glass 3D Bundle
+name: Inspect Crystal Glass 3D Bundle
 
 on:
   workflow_dispatch:
@@ -40,40 +21,39 @@ jobs:
           set -e
           mkdir -p extracted android-source
           unzip -q Crystal_Glass_3D_GitHub_Build_Bundle.zip -d extracted
-
           echo "OUTER ZIP CONTENTS:"
           find extracted -maxdepth 2 -type f -print
 
       - name: Find and extract inner source ZIP
         run: |
           set -e
-
-          SOURCE_ZIP=$(find extracted -type f \
-            -name 'Crystal_Glass_3D_Icon_Pack_Source.zip' \
-            -print -quit)
-
+          SOURCE_ZIP=$(find extracted -type f -name 'Crystal_Glass_3D_Icon_Pack_Source.zip' -print -quit)
           if [ -z "$SOURCE_ZIP" ]; then
             echo "ERROR: Inner source ZIP not found."
             exit 1
           fi
-
           echo "SOURCE ZIP FOUND: $SOURCE_ZIP"
-          echo "INNER ZIP CONTENTS:"
           unzip -Z1 "$SOURCE_ZIP" | head -100
-
           unzip -q "$SOURCE_ZIP" -d android-source
 
       - name: Find Android project files
         run: |
           echo "ANDROID PROJECT STRUCTURE:"
           find android-source -maxdepth 4 -type f | head -150
-
           echo "GRADLE PROJECT FILES:"
-          find android-source -type f \( \
-            -name settings.gradle \
-            -o -name settings.gradle.kts \
-            -o -name gradlew \
-            -o -name build.gradle \
-            -o -name build.gradle.kts \
-          \) -print
+          find android-source -type f \( -name settings.gradle -o -name settings.gradle.kts -o -name gradlew -o -name build.gradle -o -name build.gradle.kts \) -print
+
+      - name: Inspect Gradle configuration
+        run: |
+          PROJECT="android-source/Crystal_Glass_3D_Icon_Pack_Source/android"
+          echo "SETTINGS GRADLE:"
+          cat "$PROJECT/settings.gradle"
+          echo "ROOT BUILD GRADLE:"
+          cat "$PROJECT/build.gradle"
+          echo "APP BUILD GRADLE:"
+          cat "$PROJECT/app/build.gradle"
+          echo "GRADLE PROPERTIES:"
+          cat "$PROJECT/gradle.properties"
+          echo "ANDROID SOURCE FILES:"
+          find "$PROJECT/app/src/main" -maxdepth 3 -type f | head -60
           
