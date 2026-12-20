@@ -6,24 +6,55 @@ on:
   push:
     paths:
       - 'Crystal_Glass_3D_GitHub_Build_Bundle.zip'
-      - '.github/workflows/build-apk.yml'
+      - '.github/workflows/inspect-bundle.yml'
 
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Check ZIP file
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract outer ZIP
         run: |
-          ls -lh Crystal_Glass_3D_GitHub_Build_Bundle.zip
-          echo "ZIP CONTENTS:"
-          unzip -Z1 Crystal_Glass_3D_GitHub_Build_Bundle.zip | head -80
+          set -e
+          mkdir -p extracted android-source
+          unzip -q Crystal_Glass_3D_GitHub_Build_Bundle.zip -d extracted
+
+          echo "OUTER ZIP CONTENTS:"
+          find extracted -maxdepth 2 -type f -print
+
+      - name: Find and extract inner source ZIP
+        run: |
+          set -e
+
+          SOURCE_ZIP=$(find extracted -type f \
+            -name 'Crystal_Glass_3D_Icon_Pack_Source.zip' \
+            -print -quit)
+
+          if [ -z "$SOURCE_ZIP" ]; then
+            echo "ERROR: Inner source ZIP not found."
+            exit 1
+          fi
+
+          echo "SOURCE ZIP FOUND: $SOURCE_ZIP"
+          echo "INNER ZIP CONTENTS:"
+          unzip -Z1 "$SOURCE_ZIP" | head -100
+
+          unzip -q "$SOURCE_ZIP" -d android-source
 
       - name: Find Android project files
         run: |
-          mkdir extracted
-          unzip -q Crystal_Glass_3D_GitHub_Build_Bundle.zip -d extracted
-          echo "ANDROID PROJECT FILES:"
-          find extracted -name settings.gradle -o -name settings.gradle.kts -o -name gradlew -o -name build.gradle
+          echo "ANDROID PROJECT STRUCTURE:"
+          find android-source -maxdepth 4 -type f | head -150
+
+          echo "GRADLE PROJECT FILES:"
+          find android-source -type f \( \
+            -name settings.gradle \
+            -o -name settings.gradle.kts \
+            -o -name gradlew \
+            -o -name build.gradle \
+            -o -name build.gradle.kts \
+          \) -print
           
