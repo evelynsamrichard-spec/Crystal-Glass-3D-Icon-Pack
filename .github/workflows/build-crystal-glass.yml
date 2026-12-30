@@ -1,70 +1,80 @@
-name: Inspect and build Crystal Glass Android project
-
+name: Build Crystal Glass Nova icon pack
 on:
   push:
     paths:
       - 'CrystalGlass3D-New-Android-Project-1.zip'
       - '.github/workflows/build-crystal-glass.yml'
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  inspect-and-build:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Inspect uploaded ZIP
-        id: inspect
+      - name: Extract Android project
+        run: |
+          mkdir extracted
+          unzip -q CrystalGlass3D-New-Android-Project-1.zip -d extracted
+          ROOT="$(find extracted -type f -name settings.gradle -o -name settings.gradle.kts | head -1)"
+          test -n "$ROOT"
+          echo "PROJECT_DIR=$(dirname "$ROOT")" >> "$GITHUB_ENV"
+      - name: Add Nova Launcher icon pack support
         shell: bash
         run: |
-          set -e
-          ZIP="CrystalGlass3D-New-Android-Project-1.zip"
-          test -f "$ZIP" || { echo "ZIP file not found"; exit 1; }
-          mkdir -p extracted
-          unzip -q "$ZIP" -d extracted
-          echo "=== ZIP CONTENTS ==="
-          unzip -l "$ZIP" | head -100
-          echo "=== EXTRACTED ROOT ==="
-          find extracted -maxdepth 4 -type f | sort | head -200
-          echo "=== GRADLE PROJECT FILES ==="
-          find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts -o -name gradlew -o -name build.gradle -o -name build.gradle.kts \) | sort
+          python3 - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          p=os.environ["PROJECT_DIR"]
+          manifest=os.path.join(p,"app/src/main/AndroidManifest.xml")
+          tree=ET.parse(manifest); root=tree.getroot()
+          ns="{http://schemas.android.com/apk/res/android}"
+          app=root.find("application")
+          app.append(ET.Element("meta-data",{ns+"name":"com.novalauncher.THEME",ns+"resource":"@xml/appfilter"}))
+          for act in app.findall("activity"):
+              if act.get(ns+"name")==".ApplyActivity":
+                  f=ET.SubElement(act,"intent-filter")
+                  ET.SubElement(f,"action",{ns+"name":"com.novalauncher.THEME"})
+                  ET.SubElement(f,"category",{ns+"name":"android.intent.category.DEFAULT"})
+          tree.write(manifest,encoding="utf-8",xml_declaration=True)
+          res=os.path.join(p,"app/src/main/res")
+          xml=os.path.join(res,"xml"); os.makedirs(xml,exist_ok=True)
+          draw=os.path.join(res,"drawable-nodpi")
+          names=sorted(os.path.splitext(x)[0] for x in os.listdir(draw) if x.lower().endswith(".png"))
+          with open(os.path.join(xml,"drawable.xml"),"w") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n')
+              for n in names: f.write(f'    <item drawable="{n}" />\n')
+              f.write('</resources>\n')
+          mappings={
+            ":BROWSER":"chrome",":CALCULATOR":"calculator",":CALENDAR":"calendar",
+            ":CAMERA":"camera",":CLOCK":"clock",":CONTACTS":"contacts",
+            ":EMAIL":"gmail",":GALLERY":"gallery",":PHONE":"phone",":SMS":"messages",
+            "ComponentInfo{com.whatsapp/com.whatsapp.Main}":"whatsapp",
+            "ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}":"chrome",
+            "ComponentInfo{com.google.android.gm/com.google.android.gm.ConversationListActivityGmail}":"gmail",
+            "ComponentInfo{com.google.android.youtube/com.google.android.apps.youtube.app.WatchWhileActivity}":"youtube",
+            "ComponentInfo{com.android.settings/com.android.settings.Settings}":"settings"
+          }
+          with open(os.path.join(xml,"appfilter.xml"),"w") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n')
+              for c,d in mappings.items(): f.write(f'    <item component="{c}" drawable="{d}" />\n')
+              f.write('</resources>\n')
+          PY
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Gradle 8.7
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build Android project if Gradle project exists
-        shell: bash
-        run: |
-          set -e
-          ROOT="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
-          if [ -z "$ROOT" ]; then
-            echo "No Gradle settings file found. ZIP inspection completed; build needs project structure review."
-            exit 0
-          fi
-          PROJECT_DIR="$(dirname "$ROOT")"
-          echo "Building from: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew --no-daemon assembleDebug
-          else
-            gradle --no-daemon assembleDebug
-          fi
-      - name: Upload APK and inspection report
-        if: always()
+      - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle --no-daemon assembleDebug
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Crystal-Glass-3D-Build-Output
-          path: |
-            extracted
-            **/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
+          name: Crystal-Glass-3D-Nova-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
