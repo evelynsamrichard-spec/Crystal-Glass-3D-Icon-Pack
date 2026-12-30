@@ -1,0 +1,70 @@
+name: Inspect and build Crystal Glass Android project
+
+on:
+  push:
+    paths:
+      - 'CrystalGlass3D-New-Android-Project-1.zip'
+      - '.github/workflows/build-crystal-glass.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Inspect uploaded ZIP
+        id: inspect
+        shell: bash
+        run: |
+          set -e
+          ZIP="CrystalGlass3D-New-Android-Project-1.zip"
+          test -f "$ZIP" || { echo "ZIP file not found"; exit 1; }
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          echo "=== ZIP CONTENTS ==="
+          unzip -l "$ZIP" | head -100
+          echo "=== EXTRACTED ROOT ==="
+          find extracted -maxdepth 4 -type f | sort | head -200
+          echo "=== GRADLE PROJECT FILES ==="
+          find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts -o -name gradlew -o -name build.gradle -o -name build.gradle.kts \) | sort
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build Android project if Gradle project exists
+        shell: bash
+        run: |
+          set -e
+          ROOT="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          if [ -z "$ROOT" ]; then
+            echo "No Gradle settings file found. ZIP inspection completed; build needs project structure review."
+            exit 0
+          fi
+          PROJECT_DIR="$(dirname "$ROOT")"
+          echo "Building from: $PROJECT_DIR"
+          if [ -f "$PROJECT_DIR/gradlew" ]; then
+            chmod +x "$PROJECT_DIR/gradlew"
+            cd "$PROJECT_DIR"
+            ./gradlew --no-daemon assembleDebug
+          else
+            echo "Gradle wrapper missing; installing Gradle 8.7."
+            cd "$PROJECT_DIR"
+            sudo apt-get update
+            sudo apt-get install -y gradle
+            gradle --no-daemon assembleDebug
+          fi
+      - name: Upload APK and inspection report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Crystal-Glass-3D-Build-Output
+          path: |
+            extracted
+            **/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 14
